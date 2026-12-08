@@ -37,32 +37,53 @@ function Set-Colors($map,$items) {
         }
     }
 }
-function Dialogue-Ink([Drawing.Color]$color) {
-    # Blend 15% speaker color into white, keeping glyphs fully opaque.
-    [Drawing.Color]::FromArgb([int](216.75+0.15*$color.R),[int](216.75+0.15*$color.G),[int](216.75+0.15*$color.B))
+function Dialogue-Ink([Drawing.Color]$color,[int]$percent=15) {
+    $mix=$percent/100.0
+    $white=255*(1-$mix)
+    [Drawing.Color]::FromArgb([int]($white+$mix*$color.R),[int]($white+$mix*$color.G),[int]($white+$mix*$color.B))
+}
+function Get-Tint($doc) {
+    if ($doc.Tint -ge 10 -and $doc.Tint -le 20) { return [int]$doc.Tint }
+    return 15
+}
+function Find-Cue($points,$position,$direction) {
+    if ($direction -gt 0) {
+        foreach ($point in $points) { if ($point -gt $position+0.01) { return $point } }
+    } else {
+        for ($i=$points.Count-1;$i -ge 0;$i--) { if ($points[$i] -lt $position-0.01) { return $points[$i] } }
+    }
+    return $null
 }
 function Get-PromptLayout($panel,$g,$doc,$font,$width,$format) {
     $cache=$panel.Tag
     if ($cache -and [object]::ReferenceEquals($cache.Doc,$doc) -and $cache.Width -eq $width -and $cache.FontSize -eq $font.Size -and $cache.Dpi -eq $g.DpiY) { return $cache }
     $blocks=[Collections.Generic.List[object]]::new()
+    $marks=[Collections.Generic.List[double]]::new()
     $offset=0.0
-    foreach ($item in $doc.Items) {
+    $tint=Get-Tint $doc
+    $items=$doc.Items
+    if (!$items) {
+        $items=foreach ($line in ($doc.Body -split '\r?\n')) { [pscustomobject]@{type='';text=$line} }
+    }
+    foreach ($item in $items) {
+        if ($item.type -eq '인물 대사' -or (!$doc.Items -and $item.text.Trim())) { $marks.Add($offset) }
         $parts=@()
         $ink=[Drawing.Color]::White
         if ($item.type -eq '인물 대사' -and $item.color) {
             $base=[Drawing.ColorTranslator]::FromHtml($item.color)
             $parts+=@{Text=$item.speaker; Ink=$base}
-            $ink=Dialogue-Ink $base
+            $ink=Dialogue-Ink $base $tint
             $content=$item.text
         } elseif ($item.speaker) { $content="$($item.speaker): $($item.text)" }
         else { $content=$item.text }
         $parts+=@{Text=$content; Ink=$ink}
         foreach ($part in $parts) {
             $height=$g.MeasureString([string]$part.Text,$font,[int][Math]::Floor($width),$format).Height
+            $height=[Math]::Max($height,$font.GetHeight($g))
             $blocks.Add(@{Text=$part.Text; Ink=$part.Ink; Y=$offset; Height=$height})
             $offset+=$height
         }
     }
-    $panel.Tag=@{Doc=$doc; Width=$width; FontSize=$font.Size; Dpi=$g.DpiY; Blocks=$blocks; Height=$offset}
+    $panel.Tag=@{Doc=$doc; Width=$width; FontSize=$font.Size; Dpi=$g.DpiY; Blocks=$blocks; Marks=$marks; Height=$offset}
     return $panel.Tag
 }

@@ -88,7 +88,7 @@ $bar = New-Control FlowLayoutPanel $right '' Top
 $bar.Height = 43
 $options = New-Control FlowLayoutPanel $right '' Bottom
 $options.Height = 42
-$state = @{ Running=$false; Progress=0.0; Stage=$null; StageView=$null; Full=$false; Bounds=$null; PreviewTravel=0.0 }
+$state = @{ Running=$false; Progress=0.0; Stage=$null; StageView=$null; Full=$false; Bounds=$null; PreviewTravel=0.0; Cue=-1; LoadingColors=$false }
 function Edit-Script($idx) {
     if ($idx -ge 0 -and $docs[$idx].Items) { Review-Items $docs[$idx].Title $docs[$idx].Items $idx; return }
     $dialog = New-Control Form $null '대본 편집' None
@@ -155,6 +155,7 @@ function Set-Playing($running) {
 function Reset-Prompt {
     Set-Playing $false
     $state.Progress = 0.0
+    $state.Cue=-1
     Redraw
 }
 function Toggle-Playing {
@@ -181,7 +182,7 @@ function Paint-Prompt($sender, $e) {
         $line = $font.GetHeight($g)
         $travel = 0.0
         $layout=$null
-        if ($doc.Items) {
+        if ($doc) {
             $layout=Get-PromptLayout $sender $g $doc $font $width $format
             $travel=[Math]::Max(0,$layout.Height-$line)
         } elseif ($caption.Length) {
@@ -202,6 +203,7 @@ function Paint-Prompt($sender, $e) {
         $g.FillRectangle([Drawing.Brushes]::MediumAquamarine, $w-7, $guide, 7, 3)
         $top = [single]($guide - ($state.Progress * $travel))
         if ($layout) {
+            if ($state.Cue -ge 0 -and $state.Cue -lt $layout.Marks.Count) { $top=[single]($guide-$layout.Marks[$state.Cue]) }
             foreach ($block in $layout.Blocks) {
                 $y=$top+$block.Y
                 if ($y -gt $h) { break }
@@ -234,12 +236,27 @@ function Toggle-Full {
     }
     $state.Full = !$state.Full
 }
+function Move-Cue($direction) {
+    if ($list.SelectedIndex -lt 0) { return }
+    $view.Refresh()
+    $layout=$view.Tag
+    if (!$layout -or !$layout.Marks.Count -or $state.PreviewTravel -le 0) { return }
+    $position=$state.Progress*$state.PreviewTravel
+    if ($state.Cue -ge 0 -and $state.Cue -lt $layout.Marks.Count) { $position=$layout.Marks[$state.Cue] }
+    $point=Find-Cue $layout.Marks $position $direction
+    if ($null -ne $point) {
+        $state.Progress=[Math]::Min(1,$point/$state.PreviewTravel)
+        $state.Cue=$layout.Marks.IndexOf([double]$point)
+        $clock.Restart()
+        Redraw
+    }
+}
 function Handle-Keys($sender, $e) {
     switch ($e.KeyCode) {
         Space { Toggle-Playing }
         Home { Reset-Prompt }
-        Up { $state.Progress = [Math]::Max(0,$state.Progress - 45/[Math]::Max(1,$state.PreviewTravel)); Redraw }
-        Down { $state.Progress = [Math]::Min(1,$state.Progress + 45/[Math]::Max(1,$state.PreviewTravel)); Redraw }
+        Up { $state.Cue=-1; $state.Progress = [Math]::Max(0,$state.Progress - 45/[Math]::Max(1,$state.PreviewTravel)); Redraw }
+        Down { $state.Cue=-1; $state.Progress = [Math]::Min(1,$state.Progress + 45/[Math]::Max(1,$state.PreviewTravel)); Redraw }
         F { if (!$state.Stage) { Open-Stage }; Toggle-Full }
         Escape { if (!$state.Full) { return }; Toggle-Full }
         default { return }
@@ -283,7 +300,7 @@ $play = New-Button $bar '재생' { Toggle-Playing }
 $play.BackColor = [Drawing.Color]::PaleGreen
 [void](New-Button $bar '처음으로' { Reset-Prompt })
 [void](New-Button $bar '무대 창 열기' { Open-Stage })
-$keys = New-Control Label $bar 'Space 재생 / 정지    ↑↓ 이동    F 전체 화면' None
+$keys = New-Control Label $bar 'Space 재생    ←→ 대사    ↑↓ 스크롤    F 전체 화면' None
 $keys.AutoSize = $true
 $keys.Padding = [Windows.Forms.Padding]::new(8,10,0,0)
 function Add-Number($caption,$min,$max,$value) {
@@ -309,11 +326,71 @@ $alignment.Add_SelectedIndexChanged({ Redraw })
 $flipH = New-Control CheckBox $options '무대 좌우 반전' None
 $flipV = New-Control CheckBox $options '무대 상하 반전' None
 foreach ($flip in @($flipH,$flipV)) { $flip.AutoSize = $true; $flip.Add_CheckedChanged({ Redraw }) }
+$colorPanel=New-Control FlowLayoutPanel $right '' Top
+$colorPanel.Height=40
+$colorLabel=New-Control Label $colorPanel '인물 색상' None
+$colorLabel.AutoSize=$true
+$person=New-Control ComboBox $colorPanel '' None
+$person.DropDownStyle='DropDownList'
+$shadeBox=New-Control ComboBox $colorPanel '' None
+$shadeBox.DropDownStyle='DropDownList'
+$shadeBox.Items.AddRange([object[]]@($pastels.Keys))
+$tintLabel=New-Control Label $colorPanel '대사 농도 (%)' None
+$tintLabel.AutoSize=$true
+$tintBox=New-Control NumericUpDown $colorPanel '' None
+$tintBox.Minimum=10
+$tintBox.Maximum=20
+$tintBox.Width=54
+function Show-SelectedColor {
+    if (!$person.SelectedItem -or $list.SelectedIndex -lt 0) { return }
+    $map=@{}
+    Read-Colors $map $docs[$list.SelectedIndex].Items
+    $hex=$map[[string]$person.SelectedItem]
+    foreach ($shade in $pastels.Keys) {
+        if ($pastels[$shade] -eq $hex) { $shadeBox.SelectedItem=$shade; break }
+    }
+    if ($hex) { $shadeBox.BackColor=[Drawing.ColorTranslator]::FromHtml($hex) }
+}
+function Refresh-Colors {
+    $state.LoadingColors=$true
+    try {
+        $person.Items.Clear()
+        $shadeBox.SelectedIndex=-1
+        if ($list.SelectedIndex -ge 0) {
+            $doc=$docs[$list.SelectedIndex]
+            $map=@{}
+            Read-Colors $map $doc.Items
+            foreach ($key in ($map.Keys | Sort-Object)) { [void]$person.Items.Add($key) }
+            $tintBox.Value=Get-Tint $doc
+        }
+        $colorPanel.Enabled=$person.Items.Count -gt 0
+        if ($colorPanel.Enabled) { $person.SelectedIndex=0 }
+    } finally { $state.LoadingColors=$false }
+}
+function Save-PanelColor {
+    if ($state.LoadingColors -or !$person.SelectedItem -or !$shadeBox.SelectedItem) { return }
+    $idx=$list.SelectedIndex
+    $old=$docs[$idx]
+    $copy=($old | ConvertTo-Json -Depth 6 | ConvertFrom-Json)
+    $map=@{}
+    Read-Colors $map $copy.Items
+    $map[[string]$person.SelectedItem]=$pastels[[string]$shadeBox.SelectedItem]
+    Set-Colors $map $copy.Items
+    $copy | Add-Member -Force -NotePropertyName Tint -NotePropertyValue ([int]$tintBox.Value)
+    $docs[$idx]=$copy
+    if (!(Save-Scripts)) { $docs[$idx]=$old; Refresh-Colors; return }
+    Show-SelectedColor
+    Redraw
+}
+$person.Add_SelectedIndexChanged({ Show-SelectedColor })
+$shadeBox.Add_SelectionChangeCommitted({ Save-PanelColor })
+$tintBox.Add_ValueChanged({ Save-PanelColor })
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 16
 $timer.Add_Tick({
     if (!$state.Running) { return }
+    $state.Cue=-1
     $delta = [Math]::Min(0.10,$clock.Elapsed.TotalSeconds)
     $clock.Restart()
     $state.Progress = [Math]::Min(1,$state.Progress + $delta*[double]$speed.Value/[Math]::Max(1,$state.PreviewTravel))
@@ -323,13 +400,38 @@ $timer.Add_Tick({
 Set-Buffered $view
 $view.Add_Paint({ param($s,$e) Paint-Prompt $s $e })
 $view.Add_Resize({ Redraw })
-$list.Add_SelectedIndexChanged({ Reset-Prompt })
+$list.Add_SelectedIndexChanged({ Reset-Prompt; Refresh-Colors })
 $list.Add_DoubleClick({ if ($list.SelectedIndex -ge 0) { Edit-Script $list.SelectedIndex } })
 $form.Add_KeyDown({ param($s,$e) Handle-Keys $s $e })
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+using System;
+using System.Windows.Forms;
+public sealed class PromptArrowKeys : IMessageFilter {
+    public Form Operator;
+    public Func<Form,bool> IsStage;
+    public Action<int> Move;
+    public bool PreFilterMessage(ref Message msg) {
+        if (msg.Msg != 0x100 || Control.ModifierKeys != Keys.None) return false;
+        Keys key=(Keys)msg.WParam.ToInt32();
+        if (key != Keys.Left && key != Keys.Right) return false;
+        Form active=Form.ActiveForm;
+        if (active == null || (active != Operator && !IsStage(active))) return false;
+        var combo=active.ActiveControl as ComboBox;
+        if (combo != null && combo.DroppedDown) return false;
+        Move(key == Keys.Right ? 1 : -1);
+        return true;
+    }
+}
+'@
+$arrows=[PromptArrowKeys]::new()
+$arrows.Operator=$form
+$arrows.IsStage={ param($window) return $window -eq $state.Stage }
+$arrows.Move={ param($direction) Move-Cue $direction }
+[Windows.Forms.Application]::AddMessageFilter($arrows)
 Refresh-Scripts 0
 $timer.Start()
 try { [Windows.Forms.Application]::Run($form) }
-finally { $timer.Dispose(); $form.Dispose() }
+finally { [Windows.Forms.Application]::RemoveMessageFilter($arrows); $timer.Dispose(); $form.Dispose() }
 } catch {
     [void][Windows.Forms.MessageBox]::Show($_.Exception.Message,$app)
     exit 1

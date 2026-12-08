@@ -138,6 +138,7 @@ function Review-Items($title, $items, $idx) {
                 if ($item.speaker) { "$($item.speaker): $($item.text)" } else { $item.text }
             }
             $entry=[pscustomobject]@{Title=$name.Text.Trim(); Body=($lines -join "`r`n"); Items=$edited}
+            if ($idx -ge 0 -and $docs[$idx].Tint) { $entry | Add-Member -NotePropertyName Tint -NotePropertyValue $docs[$idx].Tint }
             if ($idx -lt 0) {
                 $newIndex=$docs.Add($entry)
                 if (!(Save-Scripts)) { $docs.RemoveAt($newIndex); continue }
