@@ -12,6 +12,7 @@ if (!$locked) {
     return
 }
 try {
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $env:BIBLIO_APP_DIR 'source\colors.ps1'))))
 . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $env:BIBLIO_APP_DIR 'source\import.ps1'))))
 $docs = [Collections.ArrayList]::new()
 if ([IO.File]::Exists($path)) {
@@ -19,6 +20,14 @@ if ([IO.File]::Exists($path)) {
     foreach ($doc in $loaded) { if ($null -ne $doc) { [void]$docs.Add($doc) } }
 } else {
     [void]$docs.Add([pscustomobject]@{Title='연습 대본'; Body="안녕하세요. 비블리오 Prompter입니다.`r`n`r`n오른쪽 화면에서 재생을 눌러 보세요. 읽는 속도에 맞춰 스크롤 속도를 조절할 수 있습니다.`r`n`r`n왼쪽에서 대본을 추가하거나 수정할 수 있습니다.`r`n`r`n보조 모니터를 연결했다면 무대 창을 열고 F 키로 전체 화면을 켜 보세요."})
+}
+$initialColors=@{}
+foreach ($doc in $docs) { Read-Colors $initialColors $doc.Items }
+foreach ($doc in $docs) {
+    $ownColors=$initialColors.Clone()
+    Read-Colors $ownColors $doc.Items
+    Set-Colors $ownColors $doc.Items
+    Read-Colors $initialColors $doc.Items
 }
 function Save-Scripts {
     try {
@@ -171,7 +180,11 @@ function Paint-Prompt($sender, $e) {
     try {
         $line = $font.GetHeight($g)
         $travel = 0.0
-        if ($caption.Length) {
+        $layout=$null
+        if ($doc.Items) {
+            $layout=Get-PromptLayout $sender $g $doc $font $width $format
+            $travel=[Math]::Max(0,$layout.Height-$line)
+        } elseif ($caption.Length) {
             $height = $g.MeasureString($caption, $font, [int][Math]::Floor($width), $format).Height
             $travel = [Math]::Max(0, $height - $line)
         }
@@ -188,6 +201,17 @@ function Paint-Prompt($sender, $e) {
         $g.FillRectangle([Drawing.Brushes]::MediumAquamarine, 0, $guide, 7, 3)
         $g.FillRectangle([Drawing.Brushes]::MediumAquamarine, $w-7, $guide, 7, 3)
         $top = [single]($guide - ($state.Progress * $travel))
+        if ($layout) {
+            foreach ($block in $layout.Blocks) {
+                $y=$top+$block.Y
+                if ($y -gt $h) { break }
+                if (($y+$block.Height) -lt 0) { continue }
+                $box=[Drawing.RectangleF]::new($margin,[single]$y,$width,[single]($block.Height+2))
+                $brush=[Drawing.SolidBrush]::new($block.Ink)
+                try { $g.DrawString([string]$block.Text,$font,$brush,$box,$format) } finally { $brush.Dispose() }
+            }
+            return
+        }
         $rect = [Drawing.RectangleF]::new($margin, $top, $width, [single]($travel + 2*$line))
         $g.DrawString($caption, $font, [Drawing.Brushes]::White, $rect, $format)
     } finally { $font.Dispose(); $format.Dispose() }

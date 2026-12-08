@@ -57,6 +57,9 @@ function Convert-PdfPages([string[]]$pages) {
 }
 
 function Review-Items($title, $items, $idx) {
+    $colors=@{}
+    foreach ($existing in $docs) { Read-Colors $colors $existing.Items }
+    Read-Colors $colors $items
     $window = New-Control Form $null '대본 분류 확인' None
     $window.Size = [Drawing.Size]::new(940,680)
     $window.MinimumSize = [Drawing.Size]::new(620,410)
@@ -77,10 +80,40 @@ function Review-Items($title, $items, $idx) {
         $grid.Columns[2].AutoSizeMode = 'Fill'
         foreach ($col in $grid.Columns) { $col.SortMode='NotSortable' }
         foreach ($item in $items) { [void]$grid.Rows.Add([object[]]@($item.type,$item.speaker,$item.text)) }
+        $grid.Add_CellFormatting({
+            param($sender,$event)
+            if ($event.ColumnIndex -ne 1 -or $event.RowIndex -lt 0) { return }
+            $r=$sender.Rows[$event.RowIndex]
+            if ($r.Cells[0].Value -eq '인물 대사' -and $event.Value) {
+                $bg=[Drawing.ColorTranslator]::FromHtml((Resolve-Color $colors ([string]$event.Value)))
+                $event.CellStyle.BackColor=$bg
+                $event.CellStyle.ForeColor=[Drawing.Color]::Black
+            }
+        })
         $name = New-Control TextBox $window $title Top
         $label = New-Control Label $window '대본 제목' Top
         $footer = New-Control FlowLayoutPanel $window '' Bottom
         $footer.Height = 40
+        $paletteMenu=[Windows.Forms.ContextMenuStrip]::new()
+        foreach ($shade in $pastels.Keys) {
+            $choice=$paletteMenu.Items.Add($shade)
+            $choice.Tag=$pastels[$shade]
+            $choice.BackColor=[Drawing.ColorTranslator]::FromHtml($choice.Tag)
+        }
+        $paletteMenu.Add_ItemClicked({
+            param($sender,$event)
+            $colors[$sender.Tag]=$event.ClickedItem.Tag
+            $grid.Invalidate()
+        })
+        $choose=New-Button $footer '선택 인물 색상' {
+            [void]$grid.EndEdit()
+            $r=$grid.CurrentRow
+            if (!$r -or $r.Cells[0].Value -ne '인물 대사' -or !$r.Cells[1].Value) {
+                [void][Windows.Forms.MessageBox]::Show('색을 바꿀 인물의 대사 행을 선택하세요.'); return
+            }
+            $paletteMenu.Tag=Speaker-Key ([string]$r.Cells[1].Value)
+            $paletteMenu.Show($choose,0,$choose.Height)
+        }
         $ok = New-Button $footer '대본 저장' {}
         $ok.DialogResult='OK'
         $cancel = New-Button $footer '취소' {}
@@ -100,6 +133,7 @@ function Review-Items($title, $items, $idx) {
             if (!$name.Text.Trim() -or !$edited.Count) {
                 [void][Windows.Forms.MessageBox]::Show('제목과 내용을 입력해 주세요.'); continue
             }
+            Set-Colors $colors $edited
             $lines = foreach ($item in $edited) {
                 if ($item.speaker) { "$($item.speaker): $($item.text)" } else { $item.text }
             }
@@ -115,7 +149,7 @@ function Review-Items($title, $items, $idx) {
             }
             break
         }
-    } finally { $window.Dispose() }
+    } finally { if ($paletteMenu) { $paletteMenu.Dispose() }; $window.Dispose() }
 }
 
 function Import-Pdf {
