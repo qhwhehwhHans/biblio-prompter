@@ -8,7 +8,6 @@ export function makeEditor(save) {
   const body = document.querySelector('#edit-body');
   const bodyField = document.querySelector('#edit-body-field');
   const review = document.querySelector('#review');
-  const messages = document.querySelector('#review-message');
   const rows = document.querySelector('#review-rows');
   const error = document.querySelector('#editor-error');
   let previous;
@@ -62,20 +61,18 @@ export function makeEditor(save) {
     }
   });
 
-  return function openEditor(script, imported) {
+  return function openEditor(script) {
     previous = script;
-    const items = imported?.items ?? script?.items ?? [];
+    const items = script?.items ?? [];
     structured = items.length > 0;
     heading.textContent = structured ? '대본 분류 확인' : script ? '대본 편집' : '새 대본';
-    title.value = imported?.title ?? script?.title ?? '';
+    title.value = script?.title ?? '';
     body.value = script?.body ?? '';
     bodyField.hidden = structured;
     review.hidden = !structured;
     error.hidden = true;
     rows.replaceChildren();
     for (const item of items) addRow(item);
-    messages.textContent = imported?.blankPages ? `텍스트가 없는 페이지 ${imported.blankPages}장을 제외했어요. 분류 결과를 확인해 주세요.` : '';
-    messages.hidden = !messages.textContent;
     dialog.showModal();
     title.focus();
   };

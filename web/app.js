@@ -374,20 +374,25 @@ $('tint').addEventListener('input', () => {
   paintRange('tint', '%');
 });
 
-const showEditor = makeEditor((script) => {
+function saveScript(script) {
   const next = recentScripts();
   const index = next.findIndex(({ id }) => id === script.id);
   if (index >= 0) next[index] = script;
   else next.push(script);
   if (!writeScripts(next)) return false;
   selectScript(script);
+  return true;
+}
+
+const showEditor = makeEditor((script) => {
+  if (!saveScript(script)) return false;
   notify('대본을 저장했어요.');
   return true;
 });
 
-function editScript(script, imported) {
+function editScript(script) {
   setClock(offsetAt(clock, view.offsets.at(-1)), false);
-  showEditor(script, imported);
+  showEditor(script);
 }
 
 $('new-script').addEventListener('click', () => editScript(null));
@@ -402,9 +407,11 @@ $('pdf-input').addEventListener('change', async ({ target }) => {
   notify('PDF에서 대본을 읽는 중이에요.', false);
   try {
     const { importPdf } = await import('./pdf.js');
-    const data = await importPdf(file);
-    notify('');
-    editScript(null, { ...data, title: file.name.replace(/\.pdf$/i, '') });
+    const { items, blankPages } = await importPdf(file);
+    const title = file.name.replace(/\.pdf$/i, '').trim() || 'PDF 대본';
+    const script = normalizeScript({ title, items });
+    if (!script || !saveScript(script)) throw new Error('PDF 대본을 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.');
+    notify(blankPages ? `PDF 대본을 가져왔어요. 텍스트가 없는 페이지 ${blankPages}장은 제외했어요.` : 'PDF 대본을 가져왔어요.');
   } catch (error) {
     notify(error.message?.startsWith('Failed') ? 'PDF 읽기 모듈을 열지 못했어요. 패키지 설치 상태를 확인해 주세요.' : error.message || 'PDF를 가져오지 못했어요.');
   } finally {

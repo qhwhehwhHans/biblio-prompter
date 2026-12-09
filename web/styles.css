@@ -213,7 +213,6 @@ textarea { line-height: 1.5; resize: vertical; }
 .editor-field:last-child { margin-bottom: 0; }
 .editor-field input, .editor-field textarea { font-weight: 400; }
 .review { display: grid; gap: 9px; justify-items: start; }
-.review-message { font-size: .875rem; color: var(--muted); }
 .review-rows { display: grid; gap: 6px; width: 100%; }
 .review-row { display: grid; grid-template-columns: 108px 115px minmax(0, 1fr) 38px; align-items: start; gap: 6px; }
 .review-row textarea { min-height: 37px; }
