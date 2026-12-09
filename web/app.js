@@ -161,6 +161,7 @@ function toggleStage() {
     }
   });
   const stageUrl = new URL('./stage.html', location.href);
+  stageUrl.search = new URL(import.meta.url).search;
   stageUrl.hash = key;
   stageWindow = window.open(stageUrl.href, key, 'popup,width=1000,height=650');
   if (!stageWindow) {
@@ -300,9 +301,10 @@ function applyRange({ id, key, unit }) {
 
 function adjustSpeed(direction) {
   const speed = $('speed');
-  if (direction > 0) speed.stepUp();
-  else speed.stepDown();
-  if (speed.valueAsNumber !== settings.speed) applyRange(speedRange);
+  const next = clamp(settings.speed + direction, Number(speed.min), Number(speed.max));
+  if (next === settings.speed) return;
+  speed.value = next;
+  applyRange(speedRange);
 }
 
 for (const { id, key, unit } of ranges) {

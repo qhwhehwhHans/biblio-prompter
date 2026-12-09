@@ -140,7 +140,6 @@ kbd { display: inline-block; min-width: 1.3em; padding: 1px 4px; border: 1px sol
   will-change: transform;
 }
 .prompt-block { white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all; }
-.prompt-block.passed { opacity: .32; }
 .prompt-block.scene { font-size: .44em; letter-spacing: .035em; font-weight: 730; color: #a2b8b3; }
 .prompt-block.direction { font-size: .75em; color: #a3aeb1; }
 .prompt-block p { font-weight: 670; }
@@ -148,7 +147,7 @@ kbd { display: inline-block; min-width: 1.3em; padding: 1px 4px; border: 1px sol
 .prompt-line { position: absolute; top: var(--reading-line); left: 0; right: 0; height: 1px; background: linear-gradient(90deg, #8ad5b681, #5ca38726 72%, #8ad5b65f); }
 .prompt-line::before, .prompt-line::after { content: ""; position: absolute; top: -1px; width: 9px; height: 3px; background: var(--accent); }
 .prompt-line::after { right: 0; }
-.prompt-layer::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--stage), transparent 14%, transparent 89%, var(--stage)); }
+.prompt-layer::after { content: ""; position: absolute; inset: 89% 0 0; pointer-events: none; background: linear-gradient(180deg, transparent, var(--stage)); }
 .prompt-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; text-align: center; color: var(--muted); font-size: .9375rem; }
 
 .transport { padding: 10px 13px 12px; }

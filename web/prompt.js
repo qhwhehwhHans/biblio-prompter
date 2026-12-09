@@ -45,8 +45,6 @@ export class PromptView {
     this.element.replaceChildren(this.layer, this.empty);
     this.offsets = [0];
     this.cues = [];
-    this.dialogue = [];
-    this.passedCount = 0;
   }
 
   setScript(script) {
@@ -75,8 +73,6 @@ export class PromptView {
     }
     this.content.replaceChildren(elements);
     this.rows = rows;
-    this.dialogue = [];
-    this.passedCount = 0;
     this.empty.hidden = Boolean(script) || !this.empty.textContent;
     this.layer.hidden = !script;
   }
@@ -95,31 +91,15 @@ export class PromptView {
       this.cues = [];
       return;
     }
-    const blocks = [...this.content.children];
-    const offsets = blocks.map((block) => block.offsetTop);
-    this.cues = [];
-    this.dialogue = [];
-    for (const [index, { type, text }] of this.rows.entries()) {
-      if (type !== '인물 대사' && !(type === 'text' && text.trim())) continue;
-      const block = blocks[index];
-      this.cues.push(index === 0 ? 0 : offsets[index]);
-      this.dialogue.push({ block, end: offsets[index] + block.offsetHeight });
-    }
+    const offsets = Array.from(this.content.children, (block) => block.offsetTop);
     offsets[0] = 0;
     const lineHeight = parseFloat(getComputedStyle(this.content).lineHeight);
     const end = Math.max(offsets.at(-1) + 1, this.content.offsetHeight - lineHeight);
     this.offsets = [...offsets, end];
+    this.cues = this.rows.flatMap(({ type, text }, index) => type === '인물 대사' || (type === 'text' && text.trim()) ? [offsets[index]] : []);
   }
 
   paint(offset) {
     this.content.style.setProperty('--offset', `${this.readingLine - offset}px`);
-    while (this.passedCount < this.dialogue.length && this.dialogue[this.passedCount].end <= offset) {
-      this.dialogue[this.passedCount].block.classList.add('passed');
-      this.passedCount += 1;
-    }
-    while (this.passedCount > 0 && this.dialogue[this.passedCount - 1].end > offset) {
-      this.passedCount -= 1;
-      this.dialogue[this.passedCount].block.classList.remove('passed');
-    }
   }
 }
