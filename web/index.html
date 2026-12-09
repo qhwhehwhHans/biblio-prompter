@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1215">
+  <title>비블리오 프롬프터</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>비블리오 <span>프롬프터</span></span></div>
+    <div class="masthead-actions">
+      <span class="status" id="stage-status"><i></i><span>무대 대기</span></span>
+      <button class="button quiet" type="button" id="focus" aria-pressed="false">집중 모드</button>
+      <button class="button quiet" type="button" id="fullscreen" title="전체 화면 (F)">전체 화면</button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="panel library" aria-labelledby="library-title">
+      <div class="panel-heading"><h2 id="library-title">대본</h2><span class="count" id="script-count"></span></div>
+      <div class="library-actions">
+        <button class="button library-new" type="button" id="new-script"><span aria-hidden="true">＋</span> 새 대본</button>
+        <button class="button" type="button" id="import-pdf">PDF 가져오기</button>
+        <input type="file" id="pdf-input" accept=".pdf,application/pdf" hidden>
+      </div>
+      <div class="script-list" id="script-list" aria-label="저장된 대본"></div>
+      <div class="library-footer">
+        <details class="shortcuts">
+          <summary>키보드 단축키</summary>
+          <dl><div><dt>재생 / 일시정지</dt><dd><kbd>Space</kbd></dd></div><div><dt>대사 이동</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div><div><dt>두 대사 전</dt><dd><kbd>←</kbd> 빠르게 2번</dd></div><div><dt>속도 조절</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div><div><dt>처음으로</dt><dd><kbd>Home</kbd></dd></div><div><dt>전체 화면</dt><dd><kbd>F</kbd></dd></div></dl>
+        </details>
+        <div class="backup-actions">
+          <button class="text-button" type="button" id="restore">대본 가져오기</button>
+          <button class="text-button" type="button" id="backup">백업</button>
+          <input type="file" id="restore-input" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel reader" aria-labelledby="script-title">
+      <header class="reader-heading">
+        <div class="reader-label"><h1 id="script-title">대본 없음</h1><span id="script-detail"></span></div>
+        <div class="reader-actions">
+          <button class="text-button" type="button" id="edit-script" disabled>수정</button>
+          <button class="text-button" type="button" id="remove-script" disabled>삭제</button>
+        </div>
+      </header>
+      <div id="operator-view" class="prompt-view" aria-label="대본 읽기 화면"></div>
+      <footer class="transport">
+        <div class="progress-row">
+          <label for="progress" class="sr-only">읽기 진행 위치</label>
+          <input type="range" id="progress" class="progress-track" min="0" max="1000" value="0" disabled>
+          <output id="readout" for="progress">0%</output>
+        </div>
+        <div class="transport-actions">
+          <div class="cue-actions">
+            <button class="button quiet icon-only" type="button" id="rewind" aria-label="처음으로" title="처음으로 (Home)" disabled><span aria-hidden="true">↺</span></button>
+            <button class="button quiet icon-only" type="button" id="previous" aria-label="이전 대사" title="이전 대사 (왼쪽 방향키)" disabled><span aria-hidden="true">⏮</span></button>
+          </div>
+          <button class="button play" type="button" id="play" title="재생 / 일시정지 (Space)" disabled><span class="play-symbol" aria-hidden="true"></span><span>재생</span></button>
+          <div class="cue-actions cue-next">
+            <button class="button quiet icon-only" type="button" id="next" aria-label="다음 대사" title="다음 대사 (오른쪽 방향키)" disabled><span aria-hidden="true">⏭</span></button>
+          </div>
+          <button class="button stage-button" type="button" id="open-stage" aria-pressed="false"><span class="monitor-icon" aria-hidden="true"></span><span>무대 열기</span></button>
+        </div>
+      </footer>
+    </section>
+
+    <aside class="panel settings" aria-labelledby="settings-title">
+      <div class="panel-heading"><h2 id="settings-title">설정</h2></div>
+      <div class="settings-scroll">
+        <section class="settings-group" aria-labelledby="stage-preview-title">
+          <h3 id="stage-preview-title">무대 미리보기</h3>
+          <div class="stage-preview-frame"><div class="prompt-view mini-view" id="stage-preview" aria-hidden="true"></div></div>
+          <div class="flip-controls">
+            <label class="toggle"><input id="flip-x" type="checkbox"><span>좌우 반전</span></label>
+            <label class="toggle"><input id="flip-y" type="checkbox"><span>상하 반전</span></label>
+          </div>
+        </section>
+        <section class="settings-group text-settings" aria-labelledby="reader-settings-title">
+          <h3 id="reader-settings-title">읽기 화면</h3>
+          <div class="range-field"><label for="speed">재생 속도</label><output id="speed-value" for="speed"></output><input id="speed" type="range" min="10" max="500" step="0.1" value="55"></div>
+          <div class="range-field"><label for="font-size">글자 크기</label><output id="font-size-value" for="font-size"></output><input id="font-size" type="range" min="20" max="110" value="48"></div>
+          <div class="range-field"><label for="margin">좌우 여백</label><output id="margin-value" for="margin"></output><input id="margin" type="range" min="3" max="26" value="10"></div>
+          <fieldset class="align-field"><legend>정렬</legend><div class="segments"><label><input type="radio" name="align" value="left"><span>왼쪽</span></label><label><input type="radio" name="align" value="center"><span>가운데</span></label><label><input type="radio" name="align" value="right"><span>오른쪽</span></label></div></fieldset>
+          <label class="toggle guide-toggle"><input id="show-guide" type="checkbox"><span>읽기 기준선</span></label>
+        </section>
+        <section class="settings-group character-settings" id="character-settings" aria-labelledby="character-title" hidden>
+          <h3 id="character-title">인물 색상</h3>
+          <label class="sr-only" for="speaker">인물 선택</label><select id="speaker"></select>
+          <div class="swatches" id="swatches" aria-label="인물 색상 팔레트"></div>
+          <div class="range-field"><label for="tint">대사 색 농도</label><output id="tint-value" for="tint"></output><input id="tint" type="range" min="10" max="20" value="15"></div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <p class="toast" id="notice" role="status" aria-live="polite" hidden></p>
+
+  <dialog id="script-editor" class="dialog" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <header class="dialog-heading"><h2 id="editor-title">새 대본</h2><button class="button quiet icon-only" type="button" id="editor-close" aria-label="편집 창 닫기">×</button></header>
+      <div class="dialog-body">
+        <label class="editor-field" for="edit-title">제목<input id="edit-title" name="title" maxlength="180" required></label>
+        <label class="editor-field" id="edit-body-field" for="edit-body">대본<textarea id="edit-body" name="body" rows="10" placeholder="대본을 입력하거나 붙여 넣으세요."></textarea></label>
+        <div class="review" id="review" hidden>
+          <p id="review-message" class="review-message" role="status"></p>
+          <div class="review-rows" id="review-rows"></div>
+          <button class="button quiet" type="button" id="review-add">행 추가</button>
+        </div>
+        <p class="form-error" id="editor-error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-actions"><button class="button" type="button" id="editor-cancel">취소</button><button class="button accent" type="submit">대본 저장</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" class="dialog delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <header class="dialog-heading"><h2 id="delete-title">대본 삭제</h2></header>
+      <div class="dialog-body"><p id="delete-message"></p></div>
+      <footer class="dialog-actions"><button class="button" value="cancel" autofocus>취소</button><button class="button danger" value="delete">삭제</button></footer>
+    </form>
+  </dialog>
+</body>
+</html>
