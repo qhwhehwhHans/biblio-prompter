@@ -63,7 +63,7 @@ export function normalizeScript(entry) {
 export function normalizeSettings(raw) {
   const saved = { ...defaults, ...raw };
   return {
-    speed: Number.isFinite(saved.speed) ? clamp(saved.speed, 10, 500) : defaults.speed,
+    speed: Number.isFinite(saved.speed) ? clamp(Math.round(saved.speed), 10, 500) : defaults.speed,
     fontSize: Number.isFinite(saved.fontSize) ? clamp(saved.fontSize, 20, 110) : defaults.fontSize,
     margin: Number.isFinite(saved.margin) ? clamp(saved.margin, 3, 26) : defaults.margin,
     align: ['left', 'center', 'right'].includes(saved.align) ? saved.align : defaults.align,

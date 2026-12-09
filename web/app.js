@@ -289,8 +289,7 @@ function updateSettings(key, value) {
 }
 
 function paintRange(id, unit) {
-  const value = id === 'speed' ? $(id).valueAsNumber.toFixed(1) : $(id).value;
-  $(`${id}-value`).textContent = `${value}${unit}`;
+  $(`${id}-value`).textContent = `${$(id).value}${unit}`;
   fill($(id));
 }
 
