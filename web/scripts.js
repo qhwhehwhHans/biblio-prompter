@@ -1,3 +1,5 @@
+import { defaultScript } from './default-script.js';
+
 export const palette = [
   ['민트', '#99DFCA'], ['살구', '#FFC797'], ['하늘', '#A5CEFF'], ['장미', '#F6ABBF'],
   ['연보라', '#C6B5F5'], ['레몬', '#EBDD94'], ['연두', '#BBDF9F'], ['라일락', '#E0B0E6'],
@@ -72,18 +74,7 @@ export function normalizeSettings(raw) {
 }
 
 export function initialScript() {
-  return normalizeScript({
-    id: 'rehearsal', title: '첫 리허설',
-    items: [
-      { type: '장면 제목', text: '장면 1  ·  무대 뒤' },
-      { type: '인물 대사', speaker: '지우', color: '#99DFCA', text: '준비됐어? 조명이 켜지면 우리가 먼저 들어가는 거야.' },
-      { type: '인물 대사', speaker: '서윤', color: '#FFC797', text: '응. 첫 대사는 내가 할게. 네가 한 걸음 뒤에서 따라와.' },
-      { type: '그외', text: '(조명이 천천히 밝아진다.)' },
-      { type: '장면 제목', text: '장면 2  ·  무대 위' },
-      { type: '인물 대사', speaker: '서윤', color: '#FFC797', text: '여러분, 오래 기다리셨죠? 지금부터 이야기를 시작할게요.' },
-      { type: '인물 대사', speaker: '지우', color: '#99DFCA', text: '오늘 이 자리에 함께해 주셔서 고맙습니다.' },
-    ],
-  });
+  return normalizeScript(defaultScript);
 }
 
 export function scriptRows(script) {
